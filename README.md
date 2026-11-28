@@ -6,7 +6,7 @@ A Python web app built with Streamlit that visualizes possible stock price paths
 
 - Enter a stock ticker, such as `AAPL`.
 - Generate 1,000–50,000 simulated paths across 252 trading days.
-- View the paths in a Matplotlib chart within the app.
+- View the paths in an Altair chart within the app.
 
 ## Getting started
 

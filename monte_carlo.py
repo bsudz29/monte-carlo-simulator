@@ -1,12 +1,12 @@
 import streamlit as st
-import matplotlib.pyplot as plt
+import altair as alt
 import numpy as np
 import pandas as pd
 import yfinance as yf
 
 
 def monte_carlo(ticker, iterations):
-    stock_data = yf.download(ticker, period="5y", auto_adjust=False, multi_level_index=False)
+    stock_data = yf.download(ticker, period="5y", auto_adjust=False, multi_level_index=False).dropna()
     log_returns = np.log(stock_data['Adj Close'] / stock_data['Adj Close'].shift(1)).dropna()
     mu, sigma = log_returns.mean() + 0.5 * log_returns.var(), log_returns.std()
     rng = np.random.default_rng()
@@ -48,17 +48,33 @@ with main:
 
     if run_button:
         if validate_ticker(ticker_input):
+            
             matrix = monte_carlo(ticker_input, iterations_input)
+            #sorting matrix
+            sortedIndices = np.argsort(matrix[-1])
+            #a pandas dataframe can be trasnferred to an altair object but not a numpy array
+            df = pd.DataFrame(matrix[:,sortedIndices]).reset_index().melt(id_vars='index')
+
             tenth_percentile = round(np.percentile(matrix[-1], 10), 2)
-            median = round(np.percentile(matrix[-1], 50), 2)
+            median = matrix[:, iterations_input // 2]
             ninety_percentile = round(np.percentile(matrix[-1], 90), 2)
             ninety_nine_percentile = round(np.percentile(matrix[-1], 99), 2)
 
-            c2.metric(label="10th Percentile", value=tenth_percentile, help=f'Out of {iterations_input} iterations, 90% of the outcomes were above ${tenth_percentile}.')
-            c2.metric(label="Median", value=median, help=f'Out of {iterations_input} iterations, 50% of the outcomes were above ${median}.')
-            c2.metric(label="90th Percentile", value=ninety_percentile, help=f'Out of {iterations_input} iterations, 10% of the outcomes were above ${ninety_percentile}.')
+            #chart statistics (right now just percentiles)
             c2.metric(label="99th Percentile", value=ninety_nine_percentile, help=f'Out of {iterations_input} iterations, 1% of the outcomes were above ${ninety_nine_percentile}.')
+            c2.metric(label="90th Percentile", value=ninety_percentile, help=f'Out of {iterations_input} iterations, 10% of the outcomes were above ${ninety_percentile}.')
+            c2.metric(label="Median", value=round(median[-1], 2), help=f'Out of {iterations_input} iterations, 50% of the outcomes were above ${round(median[-1], 2)}.')
+            c2.metric(label="10th Percentile", value=tenth_percentile, help=f'Out of {iterations_input} iterations, 90% of the outcomes were above ${tenth_percentile}.')
             
-            chart.line_chart(matrix, width='stretch')
-
-            
+            #graph
+            chart.altair_chart(
+                alt.Chart(df).mark_line().encode(
+                    alt.X('index:Q', title='Trading Days'), 
+                    alt.Y('value:Q', title='Price in USD ($)'), 
+                    color=alt.Color('variable:N', legend=None),
+                    tooltip=[
+                        alt.Tooltip('index:Q', title='Trading Day'),
+                        alt.Tooltip('value:Q', title='Value in USD ($)', format='$.2f')
+                    ]
+        
+                    ))
